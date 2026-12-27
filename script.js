@@ -13,13 +13,13 @@ const btnSkip = document.getElementById('enviar-btn');
 const inputChute = document.getElementById('chute');
 const listaPesquisa = document.getElementById('lista-pesquisa');
 const streakDisplay = document.getElementById('streak-display');
-const btnNextRound = document.getElementById('next-round-btn'); 
+const btnNextRound = document.getElementById('next-round-btn');
 const vibePlayPauseBtn = document.getElementById('vibe-play-pause-btn');
 const spotifyLinkBtn = document.getElementById('spotify-link-btn');
 
 // COLOQUE SEU CLIENT ID AQUI!
-const CLIENT_ID = '035ea29d325b48a1af909c612380e63f'; 
-const REDIRECT_URI = 'https://jgm-9832.github.io/meu-songless/'; 
+const CLIENT_ID = '035ea29d325b48a1af909c612380e63f';
+const REDIRECT_URI = 'https://jgm-9832.github.io/meu-songless/';
 
 // ==========================================
 // 1. LOGIN
@@ -59,17 +59,21 @@ async function trocarCodigoPorToken() {
 
     if (codigo) {
         const verificador = window.localStorage.getItem('codigo_verificador');
-        
+
         const resposta = await fetch('https://accounts.spotify.com/api/token', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
-                client_id: CLIENT_ID, grant_type: 'authorization_code', code: codigo, redirect_uri: REDIRECT_URI, code_verifier: verificador
+                client_id: CLIENT_ID,
+                grant_type: 'authorization_code',
+                code: codigo,
+                redirect_uri: REDIRECT_URI,
+                code_verifier: verificador
             })
         });
 
         const dados = await resposta.json();
-        
+
         if (dados.access_token) {
             window.localStorage.setItem('spotify_token', dados.access_token);
             window.localStorage.setItem('spotify_token_exp', Date.now() + (dados.expires_in * 1000));
@@ -84,9 +88,9 @@ async function trocarCodigoPorToken() {
 // 2. INICIALIZAÇÃO (SEM MOTOR INVISÍVEL)
 // ==========================================
 let tokenDeAcesso = null;
-let playlistReal = []; 
-let musicaAtual = null; 
-let deviceId = null; 
+let playlistReal = [];
+let musicaAtual = null;
+let deviceId = null;
 
 async function iniciarJogo() {
     const tokenSalvo = window.localStorage.getItem('spotify_token');
@@ -99,9 +103,11 @@ async function iniciarJogo() {
     }
 
     if (!tokenDeAcesso) {
-        msgArea.innerHTML = `<button onclick="fazerLoginSpotify()" style="background-color: #1DB954; color: #121212; border: none; padding: 10px 20px; border-radius: 20px; font-weight: bold; cursor: pointer;">🟢 Conectar com o Spotify</button>`;
+        if (msgArea) {
+            msgArea.innerHTML = `<button onclick="fazerLoginSpotify()" style="background-color: #1DB954; color: #121212; border: none; padding: 10px 20px; border-radius: 20px; font-weight: bold; cursor: pointer;">🟢 Conectar com o Spotify</button>`;
+        }
     } else {
-        msgArea.innerText = "✅ Autenticado! Procurando o seu app do Spotify...";
+        if (msgArea) msgArea.innerText = "✅ Autenticado! Procurando o seu app do Spotify...";
         buscarDispositivosAtivos();
     }
 }
@@ -113,7 +119,7 @@ async function buscarDispositivosAtivos() {
             headers: { 'Authorization': 'Bearer ' + tokenDeAcesso }
         });
         const dados = await resposta.json();
-        
+
         if (dados.devices && dados.devices.length > 0) {
             // Pega o dispositivo que estiver ativo, senão pega o primeiro da lista
             let disp = dados.devices.find(d => d.is_active) || dados.devices[0];
@@ -121,10 +127,12 @@ async function buscarDispositivosAtivos() {
             console.log("Conectado ao dispositivo:", disp.name);
             carregarMusicas();
         } else {
-            msgArea.innerHTML = `⚠️ Abra o app do Spotify, dê play e pause numa música, e <button onclick="buscarDispositivosAtivos()" style="background-color: #1DB954; color: #121212; border: none; padding: 5px 10px; border-radius: 10px; cursor: pointer;">Clique Aqui</button>`;
+            if (msgArea) {
+                msgArea.innerHTML = `⚠️ Abra o app do Spotify, dê play e pause numa música, e <button onclick="buscarDispositivosAtivos()" style="background-color: #1DB954; color: #121212; border: none; padding: 5px 10px; border-radius: 10px; cursor: pointer;">Clique Aqui</button>`;
+            }
         }
     } catch (e) {
-        msgArea.innerText = "Erro ao buscar dispositivos.";
+        if (msgArea) msgArea.innerText = "Erro ao buscar dispositivos.";
     }
 }
 
@@ -138,7 +146,7 @@ async function carregarMusicas() {
     if (cacheSalvo) {
         playlistReal = JSON.parse(cacheSalvo);
         sortearMusica();
-        msgArea.innerText = `🔥 ${playlistReal.length} músicas carregadas do cache!`;
+        if (msgArea) msgArea.innerText = `🔥 ${playlistReal.length} músicas carregadas do cache!`;
         return;
     }
 
@@ -148,30 +156,30 @@ async function carregarMusicas() {
         let paginas = 0;
         let maximoDePaginas = 45; // 45 páginas x 50 músicas = até 2250 músicas
 
-        msgArea.innerText = "Baixando sua biblioteca completa...";
+        if (msgArea) msgArea.innerText = "Baixando sua biblioteca completa...";
 
         while (url && paginas < maximoDePaginas) {
-            const resposta = await fetch(url, { headers: { 'Authorization': 'Bearer ' + tokenDeAcesso }});
-            
+            const resposta = await fetch(url, { headers: { 'Authorization': 'Bearer ' + tokenDeAcesso } });
+
             if (resposta.status === 429) {
                 console.log("Limite atingido, parando a busca...");
-                break; 
+                break;
             }
 
             if (!resposta.ok) {
                 throw new Error(`HTTP ${resposta.status} na página ${paginas + 1}`);
             }
-            
+
             const dados = await resposta.json();
             const novasMusicas = (dados.items || [])
                 .map(item => item && item.track)
                 .filter(t => t && t.id);
             musicasBrutas = musicasBrutas.concat(novasMusicas);
-            
-            url = dados.next; 
+
+            url = dados.next;
             paginas++;
-            
-            msgArea.innerText = `Baixando... (${musicasBrutas.length} músicas encontradas)`;
+
+            if (msgArea) msgArea.innerText = `Baixando... (${musicasBrutas.length} músicas encontradas)`;
             await new Promise(resolve => setTimeout(resolve, 200));
         }
 
@@ -186,13 +194,13 @@ async function carregarMusicas() {
                 console.warn("Cache grande demais para o localStorage, seguindo sem salvar cache:", errCache);
             }
             sortearMusica();
-            msgArea.innerText = `🔥 Pronto! ${playlistReal.length} músicas na sua biblioteca!`;
+            if (msgArea) msgArea.innerText = `🔥 Pronto! ${playlistReal.length} músicas na sua biblioteca!`;
         } else {
-            msgArea.innerText = "Nenhuma música encontrada na biblioteca.";
+            if (msgArea) msgArea.innerText = "Nenhuma música encontrada na biblioteca.";
         }
     } catch (erro) {
         console.error("Erro ao buscar biblioteca:", erro);
-        msgArea.innerText = `Erro ao buscar biblioteca: ${erro.message || erro}`;
+        if (msgArea) msgArea.innerText = `Erro ao buscar biblioteca: ${erro.message || erro}`;
     }
 }
 
@@ -219,7 +227,7 @@ function sortearMusica() {
 
         let indiceSorteado = Math.floor(Math.random() * listaFiltrada.length);
         musicaAtual = listaFiltrada[indiceSorteado];
-        console.log(`🤫 Sorteada [${filtroAtual}]: `, musicaAtual.name); 
+        console.log(`🤫 Sorteada [${filtroAtual}]: `, musicaAtual.name);
     }
 }
 
@@ -229,281 +237,36 @@ iniciarJogo();
 // ==========================================
 // 4. LÓGICA DO JOGO
 // ==========================================
-let tempos = [1, 2, 4, 7, 11, 16]; 
-let tentativaAtual = 0; 
-let tocando = false; 
-let jogoFinalizado = false; 
-let cronometro; 
-let streakCount = 0; 
+let tempos = [1, 2, 4, 7, 11, 16];
+let tentativaAtual = 0;
+let tocando = false;
+let jogoFinalizado = false;
+let cronometro;
+let streakCount = 0;
 
-vibePlayPauseBtn.addEventListener('click', async () => {
-    if (tocando) {
-        await pausarMusica();
-        tocando = false;
-        vibePlayPauseBtn.innerText = "▶️ Tocar";
-    } else {
-        try {
-            await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
-                method: 'PUT',
-                headers: { 'Authorization': 'Bearer ' + tokenDeAcesso }
-            });
-            tocando = true;
-            vibePlayPauseBtn.innerText = "⏸️ Pausar";
-        } catch(e) {}
-    }
-});
+if (vibePlayPauseBtn) {
+    vibePlayPauseBtn.addEventListener('click', async () => {
+        if (tocando) {
+            await pausarMusica();
+            tocando = false;
+            vibePlayPauseBtn.innerText = "▶️ Tocar";
+        } else {
+            try {
+                await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
+                    method: 'PUT',
+                    headers: { 'Authorization': 'Bearer ' + tokenDeAcesso }
+                });
+                tocando = true;
+                vibePlayPauseBtn.innerText = "⏸️ Pausar";
+            } catch (e) {}
+        }
+    });
+}
 
 function atualizarStreak(ganhou) {
     if (ganhou) {
         streakCount++;
-        streakDisplay.style.color = '#1DB954'; 
+        if (streakDisplay) streakDisplay.style.color = '#1DB954';
     } else {
         streakCount = 0;
-        streakDisplay.style.color = 'red'; 
-    }
-    streakDisplay.innerText = `🔥 Sequência: ${streakCount}`;
-    setTimeout(() => { streakDisplay.style.color = '#ff9800'; }, 1500);
-}
-
-function travarBotaoPlay(travar) {
-    if (travar) {
-        btnPlay.disabled = true;
-        btnPlay.style.opacity = '0.5';
-        btnPlay.style.cursor = 'not-allowed';
-    } else {
-        btnPlay.disabled = false;
-        btnPlay.style.opacity = '1';
-        btnPlay.style.cursor = 'pointer';
-    }
-}
-
-async function pausarMusica() {
-    try {
-        await fetch(`https://api.spotify.com/v1/me/player/pause?device_id=${deviceId}`, {
-            method: 'PUT', headers: { 'Authorization': 'Bearer ' + tokenDeAcesso }
-        });
-    } catch(e) {}
-}
-
-function mostrarCapaDaMusica(acertou) {
-    const albumArea = document.getElementById('album-cover-area');
-    const albumImg = document.getElementById('album-cover');
-    const tituloRevealed = document.getElementById('musica-revelada');
-
-    if (musicaAtual.album.images && musicaAtual.album.images.length > 0) {
-        albumImg.src = musicaAtual.album.images[0].url; 
-    } else {
-        albumImg.src = "https://developer.spotify.com/images/guidelines/design/icon3@2x.png";
-    }
-
-    tituloRevealed.innerText = `${musicaAtual.name} - ${musicaAtual.artists[0].name}`;
-    tituloRevealed.style.color = acertou ? "#1DB954" : "red";
-
-    if (musicaAtual.external_urls && musicaAtual.external_urls.spotify) {
-        spotifyLinkBtn.href = musicaAtual.external_urls.spotify;
-        spotifyLinkBtn.style.display = 'inline-flex';
-    } else {
-        spotifyLinkBtn.style.display = 'none';
-    }
-    
-    vibePlayPauseBtn.innerText = "⏸️ Pausar";
-    document.querySelector('.player-area').style.display = 'none';
-    document.querySelector('.search-area').style.display = 'none';
-    albumArea.style.display = 'block';
-}
-
-async function proximaRodada() {
-    clearTimeout(cronometro);
-    if (tocando) await pausarMusica();
-    
-    sortearMusica();
-    tentativaAtual = 0;
-    jogoFinalizado = false;
-    tocando = false;
-    travarBotaoPlay(false);
-    
-    document.getElementById('album-cover-area').style.display = 'none';
-    document.querySelector('.player-area').style.display = 'flex';
-    document.querySelector('.search-area').style.display = 'flex';
-    
-    tempoDisplay.innerText = tempos[0] + "s";
-    inputChute.value = "";
-    
-    for(let i = 0; i <= 5; i++) {
-        let box = document.getElementById('box-' + i);
-        if (box) box.style.backgroundColor = '#535353';
-    }
-    
-    msgArea.innerText = "Nova rodada! Aperte Play.";
-    msgArea.style.color = "#b3b3b3";
-}
-
-if(btnNextRound) btnNextRound.addEventListener('click', proximaRodada);
-
-async function avancaTentativa(motivo) {
-    if (jogoFinalizado) return;
-
-    if (tocando) {
-        clearTimeout(cronometro);
-        await pausarMusica();
-        tocando = false;
-        travarBotaoPlay(false);
-    }
-
-    if (tentativaAtual < 5) {
-        tentativaAtual++;
-        tempoDisplay.innerText = tempos[tentativaAtual] + "s";
-        msgArea.innerText = `${motivo} Tempo aumentado para ${tempos[tentativaAtual]}s!`;
-        msgArea.style.color = "#b3b3b3";
-    } else {
-        msgArea.innerText = `❌ Fim de jogo!`;
-        jogoFinalizado = true;
-        
-        atualizarStreak(false); 
-        mostrarCapaDaMusica(false); 
-
-        try {
-            await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
-                method: 'PUT',
-                headers: { 'Authorization': 'Bearer ' + tokenDeAcesso, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ uris: [musicaAtual.uri], position_ms: 0 })
-            });
-            tocando = true;
-        } catch(e) {}
-    }
-}
-
-if(btnPlay) {
-    btnPlay.addEventListener('click', async () => {
-        if (!tokenDeAcesso || !deviceId) {
-            alert("Não achamos seu App do Spotify. Abra ele e tente de novo!");
-            return;
-        }
-        if (playlistReal.length === 0 || jogoFinalizado) return;
-        if (btnPlay.disabled || tocando) return; 
-
-        let tempoLimite = tempos[tentativaAtual];
-        let tentativaAoDarPlay = tentativaAtual;
-        
-        tocando = true;
-        travarBotaoPlay(true); 
-        
-        let box = document.getElementById('box-' + tentativaAtual);
-        if(box) box.style.backgroundColor = '#1DB954';
-        
-        tempoDisplay.innerText = tempoLimite + "s";
-        msgArea.innerText = "Tocando..."; 
-        msgArea.style.color = "#b3b3b3"; 
-
-        try {
-            await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
-                method: 'PUT',
-                headers: { 'Authorization': 'Bearer ' + tokenDeAcesso, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ uris: [musicaAtual.uri], position_ms: 0 })
-            });
-            
-            if (!tocando || tentativaAtual !== tentativaAoDarPlay) {
-                await pausarMusica();
-                travarBotaoPlay(false);
-                return;
-            }
-            
-            cronometro = setTimeout(async () => {
-                await pausarMusica();
-                setTimeout(pausarMusica, 250); 
-                if (!jogoFinalizado) {
-                    msgArea.innerText = "Tempo esgotado! Tente adivinhar ou pule.";
-                }
-                tocando = false; 
-                travarBotaoPlay(false); 
-            }, (tempoLimite * 1000) + 450);
-
-        } catch(erro) { 
-            console.error("Erro no play:", erro); 
-            tocando = false;
-            travarBotaoPlay(false); 
-        }
-    });
-}
-
-if(btnSkip) {
-    btnSkip.addEventListener('click', () => {
-        if (jogoFinalizado) return;
-        avancaTentativa("Você pulou.");
-    });
-}
-
-// ==========================================
-// 5. CAIXA DE PESQUISA
-// ==========================================
-if(inputChute) {
-    inputChute.addEventListener('input', () => {
-        let digitado = inputChute.value.toLowerCase(); 
-        listaPesquisa.innerHTML = ''; 
-        
-        if (digitado.length === 0 || jogoFinalizado) {
-            listaPesquisa.style.display = 'none';
-            return;
-        }
-
-        let filtradas = playlistReal.filter(musica => 
-            musica.name.toLowerCase().includes(digitado) || 
-            musica.artists[0].name.toLowerCase().includes(digitado)
-        );
-
-        let musicasUnicas = [];
-        let idsVistos = new Set();
-        for (let m of filtradas) {
-            if (!idsVistos.has(m.id)) {
-                idsVistos.add(m.id);
-                musicasUnicas.push(m);
-            }
-        }
-
-        if (musicasUnicas.length > 0) {
-            listaPesquisa.style.display = 'block';
-            
-            musicasUnicas.slice(0, 15).forEach(musica => { 
-                let item = document.createElement('li');
-                item.innerHTML = `${musica.name} <span>${musica.artists[0].name}</span>`;
-                
-                item.addEventListener('click', async () => {
-                    inputChute.value = musica.name; 
-                    listaPesquisa.style.display = 'none'; 
-                    
-                    if(musica.id === musicaAtual.id) {
-                        if (tocando) {
-                            clearTimeout(cronometro);
-                            travarBotaoPlay(false);
-                        } else {
-                            try {
-                                await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${deviceId}`, {
-                                    method: 'PUT',
-                                    headers: { 'Authorization': 'Bearer ' + tokenDeAcesso, 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ uris: [musicaAtual.uri], position_ms: 0 })
-                                });
-                                tocando = true;
-                            } catch(e) {}
-                        }
-                        
-                        msgArea.innerText = "🎉 VOCÊ ACERTOU!!!";
-                        jogoFinalizado = true;
-                        
-                        atualizarStreak(true); 
-                        mostrarCapaDaMusica(true); 
-
-                        if (typeof confetti === "function") {
-                            confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 }, zIndex: 9999 });
-                        }
-
-                    } else {
-                        avancaTentativa("Música errada!");
-                    }
-                });
-                
-                listaPesquisa.appendChild(item); 
-            });
-        } else {
-            listaPesquisa.style.display = 'none';
-        }
-    });
+        if (streakDisplay) streakDisplay.style.color = '
