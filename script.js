@@ -1,9 +1,9 @@
 // ==========================================
 // 0. LIMPEZA DE CACHE
 // ==========================================
-if (!localStorage.getItem('cache_limpo_v5')) {
+if (!localStorage.getItem('cache_limpo_v6')) {
     localStorage.clear();
-    localStorage.setItem('cache_limpo_v5', 'true');
+    localStorage.setItem('cache_limpo_v6', 'true');
 }
 
 const btnPlay = document.getElementById('play-btn');
@@ -147,7 +147,6 @@ async function carregarMusicas() {
         let musicasBrutas = [];
         let paginas = 0;
         let maximoDePaginas = 45; // 45 páginas x 50 músicas = até 2250 músicas
- 
 
         msgArea.innerText = "Baixando sua biblioteca completa...";
 
@@ -158,9 +157,15 @@ async function carregarMusicas() {
                 console.log("Limite atingido, parando a busca...");
                 break; 
             }
+
+            if (!resposta.ok) {
+                throw new Error(`HTTP ${resposta.status} na página ${paginas + 1}`);
+            }
             
             const dados = await resposta.json();
-            const novasMusicas = dados.items.map(item => item.track).filter(t => t !== null);
+            const novasMusicas = (dados.items || [])
+                .map(item => item && item.track)
+                .filter(t => t && t.id);
             musicasBrutas = musicasBrutas.concat(novasMusicas);
             
             url = dados.next; 
@@ -175,13 +180,19 @@ async function carregarMusicas() {
         playlistReal = Array.from(mapaDeMusicas.values());
 
         if (playlistReal.length > 0) {
-            localStorage.setItem(cacheKey, JSON.stringify(playlistReal));
+            try {
+                localStorage.setItem(cacheKey, JSON.stringify(playlistReal));
+            } catch (errCache) {
+                console.warn("Cache grande demais para o localStorage, seguindo sem salvar cache:", errCache);
+            }
             sortearMusica();
             msgArea.innerText = `🔥 Pronto! ${playlistReal.length} músicas na sua biblioteca!`;
+        } else {
+            msgArea.innerText = "Nenhuma música encontrada na biblioteca.";
         }
     } catch (erro) {
-        console.error(erro);
-        msgArea.innerText = "Erro ao buscar biblioteca.";
+        console.error("Erro ao buscar biblioteca:", erro);
+        msgArea.innerText = `Erro ao buscar biblioteca: ${erro.message || erro}`;
     }
 }
 
@@ -496,113 +507,3 @@ if(inputChute) {
             listaPesquisa.style.display = 'none';
         }
     });
-}
-
-// ==========================================
-// 6. FILTROS E DIFICULDADES (INTELIGENTES!)
-// ==========================================
-const botoesCategoria = document.querySelectorAll('.cat-btn');
-const botoesDificuldade = document.querySelectorAll('.diff-btn');
-
-botoesCategoria.forEach(botao => {
-    botao.addEventListener('click', async () => {
-        // Muda o visual do botão
-        botoesCategoria.forEach(b => b.classList.remove('active'));
-        botao.classList.add('active');
-
-        // Atualiza a variável do filtro baseada no texto do botão
-        if (botao.innerText.includes('Brasileiras')) filtroAtual = 'Brasileiras';
-        else if (botao.innerText.includes('Gringas')) filtroAtual = 'Gringas';
-        else filtroAtual = 'Todas';
-
-        msgArea.innerText = `Filtro alterado para: ${filtroAtual}. Sorteando nova música...`;
-        
-        // Pausa a música atual e sorteia uma nova na categoria certa automaticamente
-        if (tocando) {
-            clearTimeout(cronometro);
-            await pausarMusica();
-            tocando = false;
-            travarBotaoPlay(false);
-        }
-        
-        sortearMusica();
-        tentativaAtual = 0;
-        jogoFinalizado = false;
-        if(inputChute) inputChute.value = "";
-        if(tempoDisplay) tempoDisplay.innerText = tempos[0] + "s";
-        
-        // Reseta os quadradinhos e a capa
-        const albumArea = document.getElementById('album-cover-area');
-        const playerArea = document.querySelector('.player-area');
-        const searchArea = document.querySelector('.search-area');
-        
-        if(albumArea) albumArea.style.display = 'none';
-        if(playerArea) playerArea.style.display = 'flex';
-        if(searchArea) searchArea.style.display = 'flex';
-        
-        for(let i = 0; i <= 5; i++) {
-            let box = document.getElementById('box-' + i);
-            if (box) box.style.backgroundColor = '#535353';
-        }
-        
-        msgArea.innerText = `Filtro ${filtroAtual} ativado! Aperte Play.`;
-        msgArea.style.color = "#b3b3b3";
-    });
-});
-
-const temposPorDificuldade = {
-    'Easy': [2, 4, 7, 11, 16, 25],
-    'Medium': [1, 2, 4, 7, 11, 16],
-    'Hard': [0.5, 1, 2, 4, 7, 10],
-    'Expert': [0.2, 0.5, 1, 2, 4, 6],
-    'Impossible': [0.1, 0.3, 0.5, 1, 2, 3]
-};
-
-botoesDificuldade.forEach(botao => {
-    botao.addEventListener('click', async () => {
-        botoesDificuldade.forEach(b => {
-            b.style.backgroundColor = '#282828';
-            b.style.color = '#b3b3b3';
-            if(b.classList.contains('impossible')) {
-                b.style.backgroundColor = 'transparent';
-                b.style.color = '#9c27b0';
-            }
-        });
-
-        if(botao.classList.contains('impossible')) {
-            botao.style.backgroundColor = '#9c27b0';
-            botao.style.color = 'white';
-        } else {
-            botao.style.backgroundColor = '#1DB954';
-            botao.style.color = '#121212';
-        }
-
-        let nomeDificuldade = botao.innerText;
-        tempos = temposPorDificuldade[nomeDificuldade]; 
-
-        tentativaAtual = 0;
-        jogoFinalizado = false;
-        inputChute.value = "";
-        
-        document.getElementById('album-cover-area').style.display = 'none';
-        document.querySelector('.player-area').style.display = 'flex';
-        document.querySelector('.search-area').style.display = 'flex';
-
-        tempoDisplay.innerText = tempos[0] + "s";
-        
-        if (tocando) {
-            clearTimeout(cronometro);
-            await pausarMusica();
-            tocando = false;
-            travarBotaoPlay(false);
-        }
-        
-        for(let i = 0; i <= 5; i++) {
-            let box = document.getElementById('box-' + i);
-            if (box) box.style.backgroundColor = '#535353';
-        }
-
-        msgArea.innerText = `Dificuldade alterada para ${nomeDificuldade}! Aperte Play.`;
-        msgArea.style.color = "#b3b3b3";
-    });
-});
