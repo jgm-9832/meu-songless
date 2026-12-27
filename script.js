@@ -146,7 +146,8 @@ async function carregarMusicas() {
         let url = 'https://api.spotify.com/v1/me/tracks?limit=50';
         let musicasBrutas = [];
         let paginas = 0;
-        let maximoDePaginas = 40; 
+        let maximoDePaginas = 45; // 45 páginas x 50 músicas = até 2250 músicas
+ 
 
         msgArea.innerText = "Baixando sua biblioteca completa...";
 
